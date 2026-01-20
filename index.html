@@ -1,0 +1,186 @@
+import React, { useState, useMemo } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ReferenceLine } from 'recharts';
+import { Settings, Users, Info } from 'lucide-react';
+
+const App = () => {
+  const [mean, setMean] = useState(60); // 平均点
+  const [stdDev, setStdDev] = useState(15); // 標準偏差
+  const [userScore, setUserScore] = useState(75); // 自分の点数
+
+  // 正規分布の確率密度関数を計算
+  const normalDensity = (x, m, s) => {
+    return (1 / (s * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((x - m) / s, 2));
+  }
+
+  // チャート用データの生成
+  const data = useMemo(() => {
+    const points = [];
+    for (let x = 0; x <= 100; x += 1) {
+      points.push({
+        score: x,
+        density: normalDensity(x, mean, stdDev),
+      });
+    }
+    return points;
+  }, [mean, stdDev]);
+
+  // 偏差値の計算
+  const deviationValue = useMemo(() => {
+    const dv = ((userScore - mean) / stdDev) * 10 + 50;
+    return dv.toFixed(1);
+  }, [userScore, mean, stdDev]);
+
+  return (
+    <div className="flex flex-col min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-900">
+      <div className="max-w-4xl mx-auto w-full space-y-6">
+        
+        {/* Header */}
+        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h1 className="text-2xl font-bold text-indigo-700 flex items-center gap-2">
+            <Users className="w-8 h-8" />
+            テスト成績の正規分布シミュレーター
+          </h1>
+          <p className="mt-2 text-slate-600">
+            平均点やばらつき（標準偏差）を変えると、グラフの形や自分の立ち位置がどう変わるか確認しましょう。
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          
+          {/* Controls */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+            <h2 className="text-lg font-semibold flex items-center gap-2 border-bottom pb-2">
+              <Settings className="w-5 h-5" />
+              設定
+            </h2>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  平均点: {mean}点
+                </label>
+                <input 
+                  type="range" min="30" max="80" value={mean} 
+                  onChange={(e) => setMean(Number(e.target.value))}
+                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  標準偏差（ばらつき）: {stdDev}
+                </label>
+                <input 
+                  type="range" min="5" max="25" value={stdDev} 
+                  onChange={(e) => setStdDev(Number(e.target.value))}
+                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  値が小さいほど平均付近に集中し、大きいほど点数が散らばります。
+                </p>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100">
+                <label className="block text-sm font-medium text-indigo-600 mb-1">
+                  あなたの点数: {userScore}点
+                </label>
+                <input 
+                  type="range" min="0" max="100" value={userScore} 
+                  onChange={(e) => setUserScore(Number(e.target.value))}
+                  className="w-full h-2 bg-indigo-100 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                />
+              </div>
+            </div>
+
+            <div className="bg-indigo-50 p-4 rounded-xl text-center border border-indigo-100">
+              <span className="text-sm text-indigo-700 block mb-1 font-medium">現在の偏差値</span>
+              <span className="text-3xl font-bold text-indigo-800">{deviationValue}</span>
+            </div>
+          </div>
+
+          {/* Visualization */}
+          <div className="md:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <h2 className="text-lg font-semibold mb-4">得点分布グラフ（ベルカーブ）</h2>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorDensity" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis 
+                    dataKey="score" 
+                    label={{ value: '点数', position: 'insideBottomRight', offset: -5 }} 
+                    domain={[0, 100]}
+                    ticks={[0, 20, 40, 60, 80, 100]}
+                  />
+                  <YAxis hide />
+                  <Tooltip 
+                    formatter={(value) => ["", "人数密度"]}
+                    labelFormatter={(label) => `${label}点`}
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="density" 
+                    stroke="#6366f1" 
+                    strokeWidth={3}
+                    fillOpacity={1} 
+                    fill="url(#colorDensity)" 
+                    animationDuration={500}
+                  />
+                  {/* Mean Line */}
+                  <ReferenceLine x={mean} stroke="#94a3b8" strokeDasharray="5 5" label={{ value: '平均', position: 'top', fill: '#64748b', fontSize: 12 }} />
+                  {/* User Score Line */}
+                  <ReferenceLine x={userScore} stroke="#ef4444" strokeWidth={2} label={{ value: 'あなた', position: 'top', fill: '#ef4444', fontWeight: 'bold' }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="mt-6 grid grid-cols-2 gap-4 text-sm">
+              <div className="p-3 bg-slate-50 rounded-lg">
+                <p className="font-semibold text-slate-700 mb-1">正規分布の性質:</p>
+                <ul className="list-disc list-inside text-slate-600 space-y-1">
+                  <li>平均付近が最も多い</li>
+                  <li>左右対称の山型</li>
+                  <li>偏差値50が常に平均</li>
+                </ul>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-lg">
+                <p className="font-semibold text-slate-700 mb-1">読み方のヒント:</p>
+                <ul className="list-disc list-inside text-slate-600 space-y-1">
+                  <li>山が細い = 点差が小さい</li>
+                  <li>山が太い = 点差が激しい</li>
+                  <li>赤線が右にある = 上位</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Info Section */}
+        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h2 className="text-lg font-semibold flex items-center gap-2 mb-3">
+            <Info className="w-5 h-5 text-indigo-600" />
+            なぜテストでこの分布を使うのか？
+          </h2>
+          <div className="text-slate-600 leading-relaxed space-y-2 text-sm md:text-base">
+            <p>
+              多くの受験者がいるテストでは、個人の能力や運などの無数の要因が重なり合い、結果としてこの「正規分布」に近い形になります。
+            </p>
+            <p>
+              <strong>偏差値</strong>は、この正規分布の性質を応用した数値です。
+              平均点を「偏差値50」、標準偏差1つ分のズレを「偏差値10」として計算します。
+              正規分布であれば、偏差値60以上の人は全体の約16%、偏差値70以上の人は約2.3%しかいないことが数学的にわかります。
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default App;
